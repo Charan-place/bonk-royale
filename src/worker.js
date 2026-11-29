@@ -9,6 +9,7 @@ import { diffOf } from '../shared/difficulty.js';
 export { MatchRoom } from './match.js';
 export { Party } from './party.js';
 export { UserHub, Limiter } from './hub.js';
+export { Verifier } from './verifier.js';
 
 const MODES = ['ffa', 'duel', 'team'];
 const MAX_QUICK_ROOMS = 12;
@@ -99,10 +100,10 @@ function withHeaders(request, extra) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/ws/')) return handleSocket(request, env, url);
-    if (url.pathname.startsWith('/api/')) return handleApi(request, env);
+    if (url.pathname.startsWith('/api/')) return handleApi(request, env, ctx);
     return new Response('Not found', { status: 404 });
   },
 };

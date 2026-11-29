@@ -1,8 +1,9 @@
 // Service worker: makes Bonk Games installable and keeps the solo games playable offline.
 // Strategy: pages = network first (so releases show up at once), hashed /assets = cache first.
 // API and WebSocket traffic is never touched.
-const CACHE = 'bonk-v1';
-const SHELL = ['/games/', '/play/golf/', '/play/merge/', '/play/rush/', '/play/potato/', '/play/daily/', '/favicon.svg'];
+const CACHE = 'bonk-v2';
+// only games that work without a connection
+const SHELL = ['/', '/games/', '/games/60-second-survival/', '/games/snake-royale/', '/games/brain-battle/', '/games/bonk-golf/', '/games/bonk-merge/', '/games/bonk-rush/', '/games/hot-potato-bonk/', '/games/daily-bonk/', '/favicon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()).catch(() => self.skipWaiting()));
@@ -36,7 +37,7 @@ self.addEventListener('fetch', (e) => {
           caches.open(CACHE).then((c) => c.put(req, copy));
           return res;
         })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match('/games/')))
+        .catch(() => caches.match(req).then((hit) => hit || caches.match('/')))
     );
   }
 });

@@ -1,0 +1,8 @@
+# Local overrides for `npm run dev`. Copy to .dev.vars (which git ignores).
+# The project needs no secrets. These are the two settings it reads, both safe to be public.
+
+# Google OAuth web client id. Leave empty to hide Google sign-in.
+GOOGLE_CLIENT_ID=
+
+# Hostnames allowed to open game WebSockets, comma separated.
+ALLOWED_HOSTS=localhost,127.0.0.1

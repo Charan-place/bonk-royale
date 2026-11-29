@@ -21,7 +21,6 @@ let aimX = W / 2;
 let cur = 0;
 let next = 0;
 let cooldown = 0;
-let started = 0;
 let floaters = [];
 let shake = 0;
 let view = { s: 1, ox: 0, oy: 0 };
@@ -52,7 +51,7 @@ function reset() {
   cur = rollTier();
   next = rollTier();
   cooldown = 0.3;
-  started = performance.now();
+  shell.begin();
   floaters = [];
   ended = false;
   aimX = W / 2;
@@ -115,13 +114,11 @@ function onMerge(ev) {
 async function gameOver() {
   ended = true;
   sfx.lose();
-  const ms = performance.now() - started;
   const score = world.score;
   const top = TIERS[world.biggest];
   const wasBest = score > best;
   await shell.finish({
     score,
-    ms,
     title: wasBest && score > 0 ? 'New high score!' : 'Pile is full!',
     big: [score.toLocaleString(), 'points'],
     lines: [`Biggest: ${top.name}`],
@@ -228,5 +225,6 @@ gc.draw = (c) => {
   fx.draw(c);
 };
 
+shell.pausable({ set: (on) => gc.freeze(on), active: () => !ended, restart: reset });
 gc.start();
 if (shell.needsHelp) shell.showHelp();

@@ -3,8 +3,10 @@
 import { C, MODES, createMatch, stepMatch, flick, emote, drainEvents, results } from '../shared/sim.js';
 import { applyMatch } from '../shared/progress.js';
 import { DIFFS, diffOf } from '../shared/difficulty.js';
+import { GAMES } from '../shared/games.js';
 import { nameOf, randomName, displayName } from '../shared/cosmetics.js';
 import { loadUser, saveUser, card, ownProfile, recordMet } from './db.js';
+import { recordScore } from './records.js';
 
 const LOBBY_QUICK_MS = 8000;
 const LOBBY_PRIVATE_MS = 20000;
@@ -303,6 +305,9 @@ export class MatchRoom {
         c.user = user;
         const met = humans.filter(([, o]) => o.uid !== c.uid).map(([, o]) => o.card);
         this.send(ws, { t: 'results', mine, reward, players: m.pucks.length, profile: ownProfile(user), met });
+        // leaderboard entry after the player already has their results
+        const points = mine.kos * 100 + mine.gems * 10 + (mine.won ? 500 : 0);
+        await recordScore(this.env, c.uid, 'royale', Math.min(GAMES.royale.maxScore, points), mine.won).catch((e) => console.error('royale score', String(e)));
       } catch (e) {
         console.error('reward failed', String(e));
         this.send(ws, { t: 'results', mine, reward: null, players: m.pucks.length, met: [] });

@@ -49,7 +49,6 @@ let fuse = 0;
 let fuseMax = 0;
 let pause = 0;
 let passes = 0;
-let startedAt = 0;
 let shake = 0;
 let tickT = 0;
 let message = '';
@@ -73,7 +72,7 @@ function reset() {
   passes = 0;
   phase = 'idle';
   pause = 1.4;
-  startedAt = performance.now();
+  shell.begin();
   message = 'Get ready!';
   msgT = 1.4;
   void looks;
@@ -340,7 +339,6 @@ async function finish() {
   sfx[won ? 'win' : 'lose']();
   await shell.finish({
     score,
-    ms: performance.now() - startedAt,
     title: won ? 'You win!' : 'Boom!',
     big: [String(score), 'points'],
     lines: [won ? 'Last one standing!' : `You survived ${Math.max(0, survived)} round${survived === 1 ? '' : 's'}`, `${passes} pass${passes === 1 ? '' : 'es'} · ${DIFFS[diffKey].label} bots`],
@@ -481,6 +479,7 @@ gc.draw = (c) => {
   fx.draw(c);
 };
 
+shell.pausable({ set: (on) => gc.freeze(on), active: () => phase !== 'over', restart: reset });
 reset();
 gc.start();
 if (shell.needsHelp) shell.showHelp();

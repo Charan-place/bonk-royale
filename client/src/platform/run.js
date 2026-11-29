@@ -3,6 +3,7 @@ import { api } from '../net.js';
 import { store } from '../store.js';
 import { GAMES, gameReward } from '../../../shared/games.js';
 import { grantXp } from '../../../shared/progress.js';
+import { device } from './metrics.js';
 
 export { api, store };
 
@@ -48,21 +49,38 @@ export function writeSave(game, data) {
 }
 
 /**
- * Reports a finished run. Returns { reward, best, newBest, todayBest } or null if it did not count.
- * Offline, the same reward rule runs against the local profile.
+ * Asks the server for a run ticket when a game starts. The server picks the random seed, so everyone
+ * gets the same daily run and results can be checked. Offline games still play, but do not rank.
  */
-export async function finishRun(game, score, ms, extra = {}) {
-  score = Math.max(0, Math.min(GAMES[game].maxScore, Math.floor(score)));
+export async function startRun(game, options = {}) {
   if (api.remote) {
     try {
-      const r = await api.req('/api/game/finish', { game, score, ms: Math.max(ms, GAMES[game].minMs), ...extra });
+      return await api.req('/api/run/start', { game, device: device(), ...options });
+    } catch {
+      /* play offline */
+    }
+  }
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+  return { run: null, seed, mode: options.mode || 'daily', level: options.level === 'easy' ? 0 : options.level === 'hard' ? 2 : 1, ranked: false };
+}
+
+/**
+ * Reports a finished run. `proof` is what the server needs to check it (score, recorded inputs or
+ * answers). Returns { reward, best, newBest } or { error }.
+ * Offline, the same reward rule runs against the local profile.
+ */
+export async function finishRun(game, run, score, proof = {}) {
+  score = Math.max(0, Math.min(GAMES[game].maxScore, Math.floor(score)));
+  if (run && run.run) {
+    try {
+      const r = await api.req('/api/run/finish', { run: run.run, score, ...proof }, { timeout: 15000 });
       store.adopt(r.profile, store.giftOk);
       return r;
     } catch (e) {
       return { error: e.message, reward: null };
     }
   }
-  const r = gameReward(game, extra.stars != null ? Math.max(0, Math.min(3, Math.floor(extra.stars))) : score);
+  const r = gameReward(game, proof.stars != null ? Math.max(0, Math.min(3, Math.floor(proof.stars))) : score);
   const out = grantXp(store.data, r.xp, r.coins);
   store.saveLocal();
   store.emit();
@@ -74,5 +92,5 @@ export async function finishRun(game, score, ms, extra = {}) {
   } catch {
     /* ignore */
   }
-  return { reward: out, best: Math.max(best, score), newBest: score > best, todayBest: score };
+  return { reward: out, best: Math.max(best, score), newBest: score > best };
 }

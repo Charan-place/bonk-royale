@@ -1,9 +1,10 @@
 // "More Bonk Games" strip on the Royale home screen and the "next up" card on its results screen.
-import { CATALOG } from './platform/catalog.js';
+import { CATALOG, byId } from './platform/catalog.js';
 import { paintCover } from './platform/art.js';
 import { dayKey } from '../../shared/progress.js';
 
 const SOLO = CATALOG.filter((g) => g.id !== 'royale');
+const SHELF = 5; // tiles that fit under the Play button; "See all" shows the rest
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -23,16 +24,17 @@ function seenToday(id) {
 export function mountShelf(host) {
   host.textContent = '';
   const head = el('div', 'shelf-head');
-  head.append(el('b', '', 'More Bonk games'), Object.assign(el('a', '', 'See all'), { href: '/games/' }));
+  head.append(el('b', '', 'More games'), Object.assign(el('a', '', 'See all'), { href: '/games/' }));
   const row = el('div', 'shelf-row');
-  for (const g of SOLO) {
+  // the daily puzzle always has a seat, so players see when a new one is ready
+  for (const g of [...SOLO.filter((x) => x.id !== 'daily').slice(0, SHELF - 1), byId('daily')]) {
     const a = el('a', 'shelf-tile');
     a.href = g.path;
     a.style.setProperty('--c', g.color);
     const cv = document.createElement('canvas');
     cv.setAttribute('aria-hidden', 'true');
     paintCover(cv, g.id);
-    a.append(cv, el('span', '', g.title.replace('Bonk ', '').replace('Hot Potato', 'Potato')));
+    a.append(cv, el('span', '', g.short));
     a.setAttribute('aria-label', `${g.title}: ${g.tag}`);
     if (g.id === 'daily' && !seenToday('daily')) a.append(el('i', 'shelf-dot'));
     row.append(a);

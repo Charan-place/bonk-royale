@@ -6,6 +6,7 @@ export const ICON = {
   help: wrap('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/><path d="M12 17.2v.1"/>'),
   soundOn: wrap('<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'),
   soundOff: wrap('<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/>'),
+  pause: wrap('<path d="M8 5v14M16 5v14"/>'),
   lock: wrap('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
   tap: wrap('<path d="M9 11V5a1.7 1.7 0 0 1 3.4 0v5"/><path d="M12.4 9.5a1.7 1.7 0 0 1 3.3.5v1.5a1.7 1.7 0 0 1 3.1.9V16a6 6 0 0 1-6 6h-1.6a6 6 0 0 1-4.7-2.3L5 15.6a1.7 1.7 0 0 1 2.6-2.1L9 15"/>'),
   mouse: wrap('<rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 2.5v7M6 9.5h12"/>'),
