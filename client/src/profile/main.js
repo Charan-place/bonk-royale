@@ -5,7 +5,6 @@ import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import '../ui.css';
 import '../platform/platform.css';
-import '../hub/hub.css';
 import './profile.css';
 import '../platform/pwa.js';
 import { api, store, bootAccount } from '../platform/run.js';
@@ -114,6 +113,31 @@ async function renderBests() {
     out.push([v, g.title]);
   }
   $('pBests').replaceChildren(...out.map(stat));
+}
+
+async function renderAchievements() {
+  if (!api.remote) return;
+  let data;
+  try {
+    data = await api.req('/api/stats');
+  } catch {
+    return;
+  }
+  const { stats, achievements } = data;
+  $('pTotals').replaceChildren(...[[stats.plays, 'Games played'], [stats.totalWins, 'Total wins']].map(stat));
+  $('pBadges').replaceChildren(
+    ...achievements.map((a) => {
+      const li = document.createElement('li');
+      li.className = a.done ? 'done' : '';
+      const b = document.createElement('b');
+      b.textContent = a.title;
+      const s = document.createElement('span');
+      s.textContent = a.done ? 'Earned' : `${a.text} (${a.progress.toLocaleString()} of ${a.target.toLocaleString()})`;
+      li.append(b, s);
+      return li;
+    })
+  );
+  $('achPanel').hidden = false;
 }
 
 // ---- look picker
@@ -285,4 +309,5 @@ bootAccount().then(() => {
   store.onChange(render);
   renderMe();
   renderBests();
+  renderAchievements();
 });

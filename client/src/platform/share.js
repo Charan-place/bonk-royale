@@ -5,10 +5,10 @@ import { byId } from './catalog.js';
 
 const W = 1200;
 const H = 630;
-const NIGHT = '#0e1a2b';
-const PANEL = '#152a44';
-const TEXT = '#f7f3e8';
-const MUTED = '#9db2c9';
+const NIGHT = '#130b33';
+const PANEL = '#221759';
+const TEXT = '#f7f4ff';
+const MUTED = '#b6addf';
 const DISPLAY = '"Lilita One", "Baloo 2", system-ui, sans-serif';
 const BODY = 'Nunito, system-ui, sans-serif';
 
@@ -31,7 +31,7 @@ function stars(c, n, x, y, size, accent) {
 
 /** Draws the card. `info`: { game, title, big: [value, label], lines, starCount, look } */
 export function drawShareCard(info) {
-  const g = byId(info.game) || { title: 'Bonk Games', color: '#ffb627' };
+  const g = byId(info.game) || { title: 'PlayBonkRoyale', color: '#ffce2e' };
   const cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
@@ -49,7 +49,7 @@ export function drawShareCard(info) {
 
   c.fillStyle = MUTED;
   c.font = `800 34px ${BODY}`;
-  c.fillText('BONK GAMES', 70, 80);
+  c.fillText('PLAYBONKROYALE', 70, 80);
   c.fillStyle = TEXT;
   c.font = `400 76px ${DISPLAY}`;
   c.fillText(g.title, 70, 170);
@@ -82,7 +82,7 @@ export function drawShareCard(info) {
   c.fillRect(0, H - 110, W, 110);
   c.fillStyle = TEXT;
   c.font = `400 44px ${DISPLAY}`;
-  c.fillText('Can you beat it? Play free', 70, H - 42);
+  c.fillText('Challenge your friends!', 70, H - 42);
   c.fillStyle = g.color;
   c.textAlign = 'right';
   c.font = `800 38px ${BODY}`;
@@ -98,7 +98,7 @@ export async function shareResult(info) {
   const g = byId(info.game);
   const url = origin() + (g ? g.path : '/');
   const score = info.big ? `${info.big[0]} ${info.big[1]}` : info.title;
-  const text = `${info.title} ${score} in ${g ? g.title : 'Bonk Games'}. Can you beat it?`;
+  const text = `${info.title} ${score} in ${g ? g.title : 'PlayBonkRoyale'}. Can you beat it?`;
   let blob = null;
   try {
     await document.fonts?.ready;

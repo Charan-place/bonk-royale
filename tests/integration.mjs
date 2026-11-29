@@ -1,6 +1,10 @@
 // End-to-end check of accounts, friends, parties, invites, private duel, rewards, rematch and quick play.
 // Needs a running worker with the local DB migrated:  npm run db:local && npm run build && npm run dev
 // Run:  BASE=http://localhost:8787 node tests/integration.mjs
+import * as survival from '../shared/sims/survival.js';
+import * as snake from '../shared/sims/snake.js';
+import { questions } from '../shared/sims/brain.js';
+
 const BASE = process.env.BASE || 'http://localhost:8788';
 const WSBASE = BASE.replace(/^http/, 'ws');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -45,27 +49,90 @@ ok((await call(null, '/api/auth/google', { credential: 'a.b.c' })).status === 40
   ok((await call(t, '/api/account/delete', { confirm: 'DELETE' })).status === 200, 'account deleted');
   ok((await call(t, '/api/me')).status === 401, 'deleted account token is dead');
 }
-// 2c) solo games: finish, saves, leaderboard, quest
+// 2c) verified runs, saves, leaderboards, challenges, analytics, deletion
 {
   const t = (await call(null, '/api/register', {})).data.token;
-  ok((await call(t, '/api/game/finish', { game: 'nope', score: 1, ms: 9000 })).status === 400, 'unknown game rejected');
-  ok((await call(t, '/api/game/finish', { game: 'merge', score: 1e9, ms: 99999 })).status === 400, 'impossible score rejected');
-  ok((await call(t, '/api/game/finish', { game: 'merge', score: 900, ms: 100 })).status === 400, 'too-quick run rejected');
-  const f = await call(t, '/api/game/finish', { game: 'merge', score: 2400, ms: 30000 });
+  const start = (game, extra = {}) => call(t, '/api/run/start', { game, ...extra });
+  const finish = (body) => call(t, '/api/run/finish', body);
+  ok((await start('nope')).status === 400, 'unknown game cannot start');
+  ok((await start('royale')).status === 400, 'browser cannot start a server-run match');
+  let r = await start('merge');
+  ok(r.status === 200 && r.data.run, 'run ticket issued');
+  ok((await finish({ run: r.data.run, score: 1e9 })).status === 400, 'impossible score rejected');
+  ok((await finish({ run: r.data.run, score: 10 })).status === 400, 'a ticket cannot be used twice');
+  r = await start('merge');
+  ok((await finish({ run: r.data.run, score: 50 })).status === 400, 'too-quick run rejected');
+  r = await start('merge'); await sleep(7000);
+  ok((await finish({ run: r.data.run, score: 300000 })).status === 400, 'score beyond the time ceiling rejected');
+  r = await start('merge'); await sleep(7000);
+  const f = await finish({ run: r.data.run, score: 2400 });
   ok(f.status === 200 && f.data.reward.xp > 0 && f.data.newBest === true, 'merge finish rewards +' + f.data.reward?.xp + ' xp');
-  const f2 = await call(t, '/api/game/finish', { game: 'merge', score: 100, ms: 30000 });
-  ok(f2.data.best === 2400 && f2.data.newBest === false, 'best score keeps the higher run');
+  ok((await finish({ score: 5 })).status === 400, 'finishing without a ticket rejected');
+
+  // survival: played here exactly as a browser would, then replayed by the server
+  const a1 = await start('survival'); const a2 = await start('survival');
+  ok(a1.data.seed === a2.data.seed, 'everyone gets the same survival seed today');
+  const run = survival.create(a1.data.seed);
+  while (!run.over) survival.step(run, survival.IDLE);
+  const wait = (run.t / survival.HZ) * 1000;
+  const fast = await finish({ run: a2.data.run, log: [], ticks: run.t });
+  ok(fast.status === 400, 'replay faster than real time rejected');
+  await sleep(wait);
+  const sv = await finish({ run: a1.data.run, log: [], ticks: run.t, score: 999999 });
+  ok(sv.status === 200 && sv.data.score === survival.score(run), `server computed survival score ${sv.data.score}, ignoring the claimed one`);
+  const a3 = await start('survival'); await sleep(wait);
+  ok((await finish({ run: a3.data.run, log: [[0, 3]], ticks: run.t + 7 })).status === 400, 'edited replay rejected');
+
+  const sn = await start('snake');
+  const ring = snake.create(sn.data.seed);
+  while (!ring.over) snake.step(ring, 0);
+  await sleep((ring.t / snake.HZ) * 1000);
+  const so = await finish({ run: sn.data.run, log: [[0, 0]], ticks: ring.t });
+  ok(so.status === 200 && so.data.score === snake.score(ring), `server computed snake score ${so.data.score}`);
+
+  const b1 = await start('brain', { mode: 'daily', level: 'easy' });
+  ok(b1.data.ranked === true && b1.data.level === 1, 'daily battle is ranked at one fixed level');
+  const qs = questions(b1.data.seed, 'daily', 1);
+  const answers = qs.map((q) => [q.answer, 150]);
+  await sleep(answers.length * 150 + qs.reduce((n, q) => n + (q.showMs || q.waitMs || 0), 0));
+  const bf = await finish({ run: b1.data.run, answers });
+  ok(bf.status === 200 && bf.data.correct === 10 && bf.data.ranked, `brain graded by server: ${bf.data.score}`);
+  const b2 = await start('brain', { mode: 'daily' });
+  ok(b2.data.ranked === false, 'second daily battle is practice');
+
   ok((await call(t, '/api/game/save', { game: 'golf', data: '3210' })).status === 200, 'save progress');
   ok((await call(t, '/api/game/save?game=golf')).data.data === '3210', 'load progress back');
   ok((await call(t, '/api/game/save', { game: 'golf', data: 'x'.repeat(5000) })).status === 413, 'oversized save rejected');
-  const lb = await call(t, '/api/leaderboard?game=merge&period=today');
-  ok(lb.data.top.some((r) => r.me && r.score === 2400) && lb.data.mine.rank >= 1, 'leaderboard shows me');
-  ok(!lb.data.top.some((r) => 'code' in r && r.code), 'leaderboard hides friend codes');
-  let q = await call(t, '/api/quest'); ok(q.data.played === 1 && !q.data.claimed, 'quest 1/2');
-  ok((await call(t, '/api/quest', {})).status === 400, 'quest cannot be claimed early');
-  await call(t, '/api/game/finish', { game: 'rush', score: 500, ms: 20000 });
-  const cl = await call(t, '/api/quest', {}); ok(cl.status === 200 && cl.data.coins === 50, 'quest claimed');
-  ok((await call(t, '/api/quest', {})).status === 400, 'quest only once a day');
+  for (const period of ['today', 'week', 'month', 'all']) {
+    const lb = await call(t, `/api/leaderboard?game=merge&period=${period}`);
+    ok(lb.status === 200 && lb.data.top.some((x) => x.me && x.score === 2400) && lb.data.mine.rank >= 1, `${period} leaderboard shows me`);
+  }
+  const open = await call(null, '/api/leaderboard?game=merge&period=all');
+  ok(open.status === 200 && !open.data.top.some((x) => 'code' in x || 'id' in x || 'email' in x), 'public leaderboard hides private fields');
+  ok((await call(null, '/api/leaderboard?game=merge&period=decade')).status === 400, 'bad period rejected');
+
+  const ch = await call(t, '/api/challenges');
+  ok(ch.status === 200 && ch.data.challenges.length === 3, 'three daily challenges');
+  const unfinished = ch.data.challenges.find((c) => !c.done);
+  if (unfinished) ok((await call(t, '/api/challenges/claim', { id: unfinished.id })).status === 400, 'cannot claim early');
+  const ready = ch.data.challenges.find((c) => c.done);
+  if (ready) {
+    ok((await call(t, '/api/challenges/claim', { id: ready.id })).status === 200, 'challenge claimed ' + ready.id);
+    ok((await call(t, '/api/challenges/claim', { id: ready.id })).status === 400, 'claimed only once');
+  }
+  const stats = await call(t, '/api/stats');
+  ok(stats.status === 200 && stats.data.stats.plays >= 4 && stats.data.achievements.length > 5, 'profile stats and achievements');
+  ok((await call(null, '/api/event', { name: 'game_start', game: 'merge', device: 'mobile' })).status === 200, 'analytics event counted');
+  ok((await call(null, '/api/event', { name: 'drop_tables' })).status === 400, 'unknown event rejected');
+  const home = await call(null, '/api/home');
+  ok(home.status === 200 && Array.isArray(home.data.trending) && home.data.champions.today, 'home data');
+
+  const ex = await call(t, '/api/account/export');
+  ok(ex.data.scores.length >= 3 && ex.data.savedProgress.length === 1, 'export includes scores and saves');
+  const nameBefore = JSON.stringify((await call(null, '/api/leaderboard?game=merge&period=all')).data.top);
+  ok((await call(t, '/api/account/delete', { confirm: 'DELETE' })).status === 200, 'delete account with scores');
+  const after = await call(null, '/api/leaderboard?game=merge&period=all');
+  ok(after.data.top.length < JSON.parse(nameBefore).length, 'deleted player leaves the leaderboard');
 }
 // 3) friends
 ok((await call(ta, '/api/friends/add', { code: 'BONK-ZZZZZ' })).status === 404, 'unknown code 404');
@@ -106,7 +173,8 @@ const evs = ma.msgs.filter((m) => m.t === 's').flatMap((m) => m.ev); ok(evs.some
 // bad input shouldn't crash
 ma.ws.send('not json'); ma.ws.send(JSON.stringify({ t: 'flick', a: 'x', p: {} })); await sleep(300);
 // wait for the match to end (duel: 3 hearts each; collapse forces an end)
-for (let i = 0; i < 400 && !ma.msgs.some((m) => m.t === 'results'); i++) await sleep(250);
+const gotResults = () => [ma, mb].every((p) => p.msgs.some((m) => m.t === 'results'));
+for (let i = 0; i < 400 && !gotResults(); i++) await sleep(250);
 const resA = ma.msgs.find((m) => m.t === 'results'); const resB = mb.msgs.find((m) => m.t === 'results');
 ok(resA && resB, 'both players received results');
 if (resA) {
@@ -115,6 +183,8 @@ if (resA) {
   ok(resA.met.length === 1 && resA.met[0].code === pb.code, 'A sees B in "players you met"');
   ok(resA.profile.matches === 1 && resA.profile.xp > 0, 'server profile updated');
   const me = await call(ta, '/api/me'); ok(me.data.profile.xp === resA.profile.xp, 'profile persisted in D1');
+  await sleep(400);
+  const board = await call(tb, '/api/leaderboard?game=royale&period=today'); ok(board.status === 200 && board.data.top.length >= 1, 'online match reaches the Royale leaderboard');
   ok(me.data.profile.capsules >= 1, 'first match granted a capsule');
   const cap = await call(ta, '/api/capsule/open', {}); ok(cap.status === 200 && cap.data.result.item.id, 'capsule opened -> ' + cap.data.result?.item?.id + ' (' + cap.data.result?.rarity + ')');
 }

@@ -41,7 +41,6 @@ let mode = 'select'; // select | play | sink
 let L = null;
 let ball = null;
 let strokes = 0;
-let startedAt = 0;
 let safe = { x: 0, y: 0 };
 let portalCool = 0;
 let sinkT = 0;
@@ -70,7 +69,7 @@ function startLevel(i) {
   ball = { x: L.tee.x, y: L.tee.y, vx: 0, vy: 0, rot: 0 };
   safe = { x: L.tee.x, y: L.tee.y };
   portalCool = 0;
-  startedAt = performance.now();
+  shell.begin();
   aim.key = null;
   aim.on = false;
   aim.charging = false;
@@ -324,14 +323,12 @@ async function complete() {
     stars[idx] = s;
     writeSave('golf', stars.join(''));
   }
-  const ms = performance.now() - startedAt;
   const label = ['', 'Good!', 'Great!', 'Perfect!'][s];
   const hole1 = strokes === 1;
   const lastLevel = idx >= LEVELS - 1;
   await shell.finish({
     score: total(),
-    ms,
-    extra: { stars: s },
+    proof: { stars: s },
     title: hole1 ? 'Hole in one!' : label,
     lines: ['⭐'.repeat(s) + '☆'.repeat(3 - s), `${strokes} shot${strokes === 1 ? '' : 's'} · par ${L.par}`],
     againLabel: lastLevel ? 'Replay' : 'Next course',
@@ -627,6 +624,7 @@ gc.draw = (c) => {
   c.restore();
 };
 
+shell.pausable({ set: (on) => gc.freeze(on), active: () => mode === 'play', restart: () => startLevel(L.index) });
 L = getLevel(nextOpen());
 gc.start();
 openSelect();

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Leaderboards | PlayBonkRoyale</title>
+  <meta name="description" content="Daily, weekly, monthly and all-time leaderboards for every game on PlayBonkRoyale.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#130b33">
+  <link rel="canonical" href="https://playbonkroyale.com/leaderboards/">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta property="og:site_name" content="PlayBonkRoyale">
+  <meta property="og:title" content="Leaderboards | PlayBonkRoyale">
+  <meta property="og:description" content="Daily, weekly, monthly and all-time leaderboards for every game on PlayBonkRoyale.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://playbonkroyale.com/leaderboards/">
+  <meta property="og:image" content="https://playbonkroyale.com/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top"><div class="wrap">
+    <a class="brand" href="/" aria-label="PlayBonkRoyale home"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 11l6 5 6-10 6 10 6-5-3 14H7z" fill="#ffce2e" stroke="#251600" stroke-width="2" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#ff4d8d"/></svg><span>PLAY<b>BONK</b>ROYALE</span></a>
+    <nav class="nav" aria-label="Main"><a href="/" data-nav="home">Home</a><a href="/games/" data-nav="games">All Games</a><a href="/games/?cat=multiplayer" data-nav="multiplayer">Multiplayer</a><a href="/#trending" data-nav="trending">Trending</a><a href="/leaderboards/" data-nav="boards">Leaderboards</a><a href="/#challenges" data-nav="challenges">Daily Challenges</a></nav>
+    <form class="search" role="search" action="/games/"><input type="search" name="q" placeholder="Search games" aria-label="Search games" autocomplete="off" maxlength="40"></form>
+    <a class="me" id="me" href="/profile/" aria-label="My profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="#b6addf"/><path d="M5 21c1.5-5 12.5-5 14 0" fill="#b6addf"/></svg><span>Profile</span></a>
+  </div></header>
+  <main id="main" class="wrap">
+    <h1 class="page-title">Leaderboards</h1>
+    <p class="page-sub">Days, weeks and months follow UTC. Weeks start on Monday.</p>
+    <div class="chips" id="pick" role="group" aria-label="Game"></div>
+    <div class="chips" id="periods" role="group" aria-label="Period"><button class="chip" type="button" data-p="today">Today</button><button class="chip" type="button" data-p="week">This week</button><button class="chip" type="button" data-p="month">This month</button><button class="chip" type="button" data-p="all">All time</button></div>
+    <p class="page-sub" id="mine" aria-live="polite"></p>
+    <ol class="board" id="board"></ol>
+    <p><a class="btn" id="play" href="/games/">Play</a></p>
+    <div class="ad site-ad" data-slot="banner"><span>Advertisement</span></div>
+  </main>
+  <footer class="site"><div class="wrap">
+    <nav aria-label="Games"><a href="/games/last-bonk-standing/">Last Bonk Standing</a><a href="/games/60-second-survival/">60-Second Survival</a><a href="/games/snake-royale/">Snake Royale</a><a href="/games/brain-battle/">Brain Battle</a><a href="/games/bonk-rush/">Bonk Rush</a><a href="/games/hot-potato-bonk/">Hot Potato Bonk</a><a href="/games/bonk-merge/">Bonk Merge</a><a href="/games/bonk-golf/">Bonk Golf</a><a href="/games/daily-bonk/">Daily Bonk</a></nav>
+    <nav aria-label="Information"><a href="/about.html">About</a><a href="/how-to-play.html">How to play</a><a href="/contact.html">Contact</a><a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms of Service</a></nav>
+    <p>&copy; 2026 PlayBonkRoyale. Free browser games.</p>
+  </div></footer>
+  <nav class="tabs" aria-label="Quick links"><a href="/" data-nav="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Home</a><a href="/games/" data-nav="games"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Games</a><a href="/leaderboards/" data-nav="boards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M12 14v4M8 20h8"/></svg>Ranks</a><a href="/#challenges" data-nav="challenges"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M8 14l3 3 5-6"/></svg>Daily</a><a href="/profile/" data-nav="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-5 14.5-5 16 0"/></svg>Profile</a></nav>
+  <noscript><p class="wrap">The games need JavaScript. Please turn it on to play.</p></noscript>
+  <script type="module" src="/src/site/boards.js"></script>
+</body>
+</html>

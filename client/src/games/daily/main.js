@@ -94,7 +94,7 @@ const save = () => {
 };
 
 let cur = [];
-let startedAt = performance.now();
+if (!state.reported) shell.begin();
 
 const root = document.createElement('div');
 root.className = 'dly';
@@ -189,7 +189,7 @@ function shareText() {
       return '\u{1F7E9}'.repeat(s.exact) + '\u{1F7E8}'.repeat(s.near) + '⬜'.repeat(SLOTS - s.exact - s.near);
     })
     .join('\n');
-  return `Daily Bonk #${puzzleNo} ${state.won ? state.rows.length : 'X'}/${TRIES}\n${grid}\nhttps://playbonkroyale.com/play/daily/`;
+  return `Daily Bonk #${puzzleNo} ${state.won ? state.rows.length : 'X'}/${TRIES}\n${grid}\nhttps://playbonkroyale.com/games/daily-bonk/`;
 }
 
 function nextIn() {
@@ -205,7 +205,6 @@ async function showEnd() {
   const first = !state.reported;
   await shell.finish({
     score: pts,
-    ms: Math.max(4000, performance.now() - startedAt),
     report: first,
     title: state.won ? 'Cracked it!' : 'So close!',
     big: [state.won ? `${tries}/${TRIES}` : 'X', state.won ? 'tries' : 'out of tries'],

@@ -172,6 +172,82 @@ const COVERS = {
   },
 };
 
+const backdrop = (c, top, bottom) => {
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, top);
+  g.addColorStop(1, bottom);
+  c.fillStyle = g;
+  c.fillRect(0, 0, W, H);
+};
+const disc = (c, x, y, r, color) => {
+  c.fillStyle = color;
+  c.beginPath();
+  c.arc(x, y, r, 0, 7);
+  c.fill();
+};
+
+COVERS.survival = (c) => {
+  backdrop(c, '#2a1a72', '#100a30');
+  c.fillStyle = 'rgba(255,77,109,.85)';
+  c.fillRect(0, 104, W, 13);
+  c.fillStyle = '#fff';
+  c.fillRect(0, 108, W, 5);
+  c.strokeStyle = '#ff8a3d';
+  c.lineWidth = 4;
+  c.beginPath();
+  c.arc(66, 52, 30, 0, 7);
+  c.stroke();
+  disc(c, 66, 52, 16, 'rgba(255,138,61,.45)');
+  for (const [x, y, r] of [[236, 40, 15], [262, 78, 10], [208, 24, 8]]) {
+    c.fillStyle = '#ff4d8d';
+    c.strokeStyle = INK;
+    c.lineWidth = 3;
+    c.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const q = i % 2 ? r * 0.75 : r * 1.35;
+      c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q);
+    }
+    c.closePath();
+    c.fill();
+    c.stroke();
+  }
+  c.globalAlpha = 0.35;
+  drawCreature(c, L(1, 1, 2), 118, 80, 24, { shadow: false, t: 0 });
+  c.globalAlpha = 1;
+  drawCreature(c, L(1, 1, 2), 152, 68, 28, { rot: 0.25, t: 0 });
+};
+
+COVERS.snake = (c) => {
+  backdrop(c, '#221464', '#0f0a30');
+  const path = (color, from, bend, phase, n, r) => {
+    for (let i = 0; i < n; i++) {
+      const x = from[0] + i * bend;
+      const y = from[1] + Math.sin(i * 0.38 + phase) * 24;
+      disc(c, x, y, r + 2, INK);
+      disc(c, x, y, r, i % 6 < 3 ? color : '#fff');
+    }
+    return [from[0] + n * bend, from[1] + Math.sin(n * 0.38 + phase) * 24];
+  };
+  for (let i = 0; i < 22; i++) disc(c, (i * 71) % W, (i * 43) % H, 2.5 + (i % 3), ['#36e2ff', '#ffce2e', '#ff4d8d'][i % 3]);
+  const a = path('#b28bff', [290, 40], -6, 2, 22, 8);
+  drawCreature(c, L(4, 4), a[0], a[1], 13, { shadow: false, t: 0 });
+  const b = path('#8dff5c', [8, 92], 6.4, 0, 30, 11);
+  drawCreature(c, L(3, 2, 6), b[0], b[1], 20, { shadow: false, t: 0 });
+};
+
+COVERS.brain = (c) => {
+  backdrop(c, '#4a2699', '#190d47');
+  c.font = '400 42px "Lilita One", system-ui';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  for (const [text, x, y, color] of [['7×8', 72, 40, '#ffce2e'], ['?', 236, 38, '#36e2ff'], ['A→B', 228, 112, '#8dff5c'], ['2 4 8', 78, 114, '#ff4d8d']]) {
+    c.fillStyle = color;
+    c.fillText(text, x, y);
+  }
+  drawCreature(c, L(6, 4, 5), 150, 82, 40, { t: 0 });
+};
+
 export function paintCover(canvas, game) {
   const dpr = 2;
   canvas.width = W * dpr;
