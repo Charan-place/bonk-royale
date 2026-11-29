@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>My Profile - Bonk Games</title>
-  <meta name="description" content="Your Bonk Games profile: pick your creature, colour, hat and name, open capsules, see your stats and save your progress.">
+  <title>My Profile | PlayBonkRoyale</title>
+  <meta name="description" content="Your PlayBonkRoyale profile: pick your creature, colour, hat and name, open capsules, see your stats and save your progress.">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#0e1a2b">
+  <meta name="theme-color" content="#130b33">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -16,7 +16,7 @@
     <aside class="rail" aria-label="Advertisement"><div class="ad" data-slot="rail"><span>Advertisement</span></div></aside>
     <main id="stage" class="profpage">
       <header class="profbar">
-        <a class="hud-btn" href="/games/" aria-label="All games"></a>
+        <a class="hud-btn" href="/" aria-label="Home"></a>
         <h1>My profile</h1>
       </header>
       <div class="profgrid">
@@ -61,6 +61,12 @@
             <div class="pstats" id="pStats"></div>
             <h3 class="sub-h">Best scores</h3>
             <div class="pstats" id="pBests"></div>
+          </section>
+
+          <section class="panel" id="achPanel" aria-label="Achievements" hidden>
+            <h3>Achievements</h3>
+            <div class="pstats" id="pTotals"></div>
+            <ul class="badges" id="pBadges"></ul>
           </section>
 
           <section class="panel" aria-label="Settings">

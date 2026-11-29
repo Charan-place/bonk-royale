@@ -14,6 +14,8 @@ import { store } from './store.js';
 import { sfx, music, audioPrefs } from './audio.js';
 import './platform/pwa.js';
 import { mountShelf, mountNextUp } from './gameshelf.js';
+import { track } from './platform/metrics.js';
+import { markPlayed } from './platform/recent.js';
 import { initAds, adsEnabled, maybeInterstitial, rewardedAvailable, showRewarded } from './ads.js';
 
 const $ = (id) => document.getElementById(id);
@@ -273,6 +275,7 @@ async function ensureParty(modeWanted) {
   }
   const p = new Promise((res) => (resolveParty = res));
   partyLink.join('NEW');
+  track('room_create', 'royale');
   const st = await Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000))]);
   if (modeWanted && modeWanted !== 'ffa') partyLink.send({ t: 'mode', v: modeWanted });
   partyLink.send({ t: 'diff', v: diff });
@@ -516,6 +519,7 @@ function startOnline({ mode: m, room = '' }) {
     onEvent,
     onLobby: renderLobby,
     onStart: (s) => {
+      track('game_start', 'royale');
       resetMatchUi();
       meId = s.you;
       for (const p of s.players) names.set(p.id, p.name);
@@ -1351,11 +1355,12 @@ $('addForm').addEventListener('submit', async (e) => {
 });
 $('btnPartyShare').addEventListener('click', async () => {
   if (!partyState) return;
-  const url = `${location.origin}/?join=${partyState.code}`;
+  const url = `${location.origin}/games/last-bonk-standing/?join=${partyState.code}`;
   sfx.click();
+  track('invite', 'royale');
   if (navigator.share) {
     try {
-      await navigator.share({ title: 'Bonk Royale', text: 'Join my Bonk Royale party!', url });
+      await navigator.share({ title: 'Last Bonk Standing', text: 'Join my party in Last Bonk Standing!', url });
       return;
     } catch {
       /* cancelled: fall back to copy */

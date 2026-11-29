@@ -324,3 +324,17 @@ html:has(.doc), body:has(.doc) { overflow: auto; }
 .welcome .sub { margin: 0; font-weight: 700; color: var(--ink-soft); }
 .welcome-choice { display: grid; gap: 10px; }
 .signin-chip { font-weight: 800; cursor: pointer; }
+
+/* phones: keep every header button on screen and the longer title on one line per word group */
+@media (max-width: 600px) {
+  .top { flex-wrap: wrap; }
+  .wallet { flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+  .wallet .hud-btn { width: 40px; height: 40px; font-size: 19px; }
+  .signin-chip { white-space: nowrap; }
+  .me-card { max-width: 100%; }
+  .me-text b { font-size: 15px; }
+  .logo .l1 { font-size: clamp(36px, 12vw, 68px); white-space: nowrap; }
+  .logo .l2 { font-size: clamp(32px, 11vw, 60px); }
+}
+/* very short phones: the home button in the header still leads to every game */
+@media (max-width: 600px) and (max-height: 640px) { .shelf, .dock .foot { display: none; } }

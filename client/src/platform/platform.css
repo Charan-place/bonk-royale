@@ -1,14 +1,14 @@
 /* Bonk Games chrome (hub + solo games). Dark, quiet UI so each game's own scene is the colourful part.
    Scoped to body.bp so Bonk Royale's own look is untouched. */
 body.bp {
-  --night: #0e1a2b;
-  --panel: #152a44;
-  --panel-2: #1d3a5e;
-  --line: rgba(255, 255, 255, 0.12);
-  --text: #f7f3e8;
-  --muted: #9db2c9;
-  --accent: #ffb627;
-  --accent-ink: #13202f;
+  --night: #130b33;
+  --panel: #221759;
+  --panel-2: #2e2175;
+  --line: rgba(190, 170, 255, 0.18);
+  --text: #f7f4ff;
+  --muted: #b6addf;
+  --accent: #ffce2e;
+  --accent-ink: #171033;
   --display: "Lilita One", "Baloo 2", system-ui, sans-serif;
   --font: "Nunito", system-ui, sans-serif;
   background: var(--night);
@@ -16,14 +16,17 @@ body.bp {
   font-family: var(--font);
   font-weight: 700;
 }
+body.bp[data-game="survival"] { --accent: #36e2ff; }
+body.bp[data-game="snake"] { --accent: #8dff5c; }
+body.bp[data-game="brain"] { --accent: #b28bff; }
 body.bp[data-game="golf"] { --accent: #86e05a; }
 body.bp[data-game="merge"] { --accent: #ff7a59; }
 body.bp[data-game="potato"] { --accent: #ffb020; }
 body.bp[data-game="rush"] { --accent: #4cc3ff; }
 body.bp[data-game="daily"] { --accent: #3ddbb0; }
 body.bp #shell { background: var(--night); }
-body.bp .rail, body.bp .ad { background: #09131f; }
-body.bp .banner { background: #09131f; }
+body.bp .rail, body.bp .ad { background: #0c0724; }
+body.bp .banner { background: #0c0724; }
 
 /* top bar */
 .gstage { display: flex; flex-direction: column; background: var(--night); }
@@ -45,6 +48,7 @@ body.bp .chip svg { width: 15px; height: 15px; }
 
 /* panels + buttons */
 body.bp .overlay { background: rgba(10, 9, 28, 0.72); backdrop-filter: blur(3px); }
+body.bp .overlay.veil { background: var(--night); backdrop-filter: none; }
 body.bp .card { background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 22px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); color: var(--text); padding: 22px 20px 18px; animation: cardIn 0.28s cubic-bezier(.2, 1.1, .4, 1); }
 body.bp .card h2, .gh2 { margin: 0; font: 400 34px/1.05 var(--display); color: var(--text); -webkit-text-stroke: 0; letter-spacing: 0.01em; }
 body.bp .sub { color: var(--muted); font-weight: 700; margin: 0; line-height: 1.35; }
@@ -91,8 +95,15 @@ body.bp .mode.on { background: var(--accent); color: var(--accent-ink); border-c
 .board .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board .sc { font: 400 18px var(--display); color: var(--accent); }
 .modes { display: flex; gap: 8px; justify-content: center; }
+body.bp .modes { background: transparent; border: 0; box-shadow: none; padding: 0; flex-wrap: wrap; }
 .hint-bar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(18, 17, 43, 0.82); color: var(--text); border-radius: 12px; padding: 6px 14px; font-weight: 800; font-size: 15px; pointer-events: none; white-space: nowrap; z-index: 3; }
-@media (max-width: 420px) { .gchips .chip:first-child { display: none; } .gbar .gtitle { font-size: 19px; } }
+@media (max-width: 480px) {
+  .gchips, #gBoard { display: none; } /* the leaderboard is on the pause and results cards */
+  .gbar { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  body.bp .gbar .hud-btn { width: 36px; height: 36px; }
+  .gbar .gtitle { font-size: 17px; white-space: normal; line-height: 1.05; }
+  .gbar .gtitle i { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .rw, body.bp .card { animation: none; } }
 
 /* ---- Bonk Golf course select ---- */
@@ -113,7 +124,7 @@ body.bp .mode.on { background: var(--accent); color: var(--accent-ink); border-c
 .lv.locked svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; }
 
 /* ---- Daily Bonk ---- */
-.dly { position: absolute; inset: 0; overflow-y: auto; display: grid; grid-template-rows: auto 1fr auto auto auto; gap: 10px; justify-items: center; padding: 10px 12px 18px; background: radial-gradient(120% 80% at 50% 0%, #1d3a5e, #0e1a2b 70%); }
+.dly { position: absolute; inset: 0; overflow-y: auto; display: grid; grid-template-rows: auto 1fr auto auto auto; gap: 10px; justify-items: center; padding: 10px 12px 18px; background: radial-gradient(120% 80% at 50% 0%, #2e2175, #130b33 70%); }
 .dly-title { margin: 0; font: 400 20px var(--display); color: var(--accent); letter-spacing: 0.04em; }
 .dly-board { display: grid; gap: 5px; align-content: center; width: min(360px, 100%); }
 .dly-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px 10px; }
@@ -135,3 +146,42 @@ body.bp .mode.on { background: var(--accent); color: var(--accent-ink); border-c
 .dly-pick:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
 .dly-acts { display: flex; gap: 10px; }
 @media (max-height: 760px) { .dly { gap: 4px; padding-top: 2px; } .dly-pick { width: 46px; } .dly-pick img { width: 34px; height: 34px; } .dly-row { padding: 2px 8px; } }
+
+/* ---- touch action button (Survival dash, Snake boost) ---- */
+.action-btn { position: absolute; right: 18px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 6; width: 82px; height: 82px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.55); background: rgba(54, 226, 255, 0.22); color: var(--text); font: 400 20px var(--display); touch-action: none; user-select: none; -webkit-user-select: none; }
+.action-btn.ready, .action-btn:active { background: rgba(54, 226, 255, 0.55); }
+.skins { flex-wrap: wrap; }
+body.bp .mode:disabled { opacity: 0.45; cursor: default; }
+
+/* ---- Brain Battle ---- */
+.quiz { position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 28px; background: radial-gradient(110% 70% at 50% 0%, #34207a, var(--night) 70%); }
+.quiz > * { width: min(520px, 100%); margin-left: auto; margin-right: auto; }
+.quiz-menu { display: grid; gap: 12px; margin-top: auto; margin-bottom: auto; }
+.quiz-menu h3 { margin: 8px 0 0; font: 400 20px var(--display); }
+.quiz-daily { display: grid; gap: 4px; padding: 18px; border-radius: 20px; border: 0; background: var(--accent); color: var(--accent-ink); box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35); text-align: left; }
+.quiz-daily b { font: 400 30px/1 var(--display); }
+.quiz-daily span { font-weight: 800; font-size: 14px; }
+.quiz-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.quiz-mode, .quiz-choice { min-height: 56px; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel); color: var(--text); font-weight: 800; font-size: 17px; }
+.quiz-mode:hover, .quiz-choice:hover:not(:disabled) { background: var(--panel-2); }
+.quiz-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; color: var(--muted); }
+.quiz-head b { font: 400 26px var(--display); color: var(--accent); }
+.quiz-timer { height: 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.12); overflow: hidden; flex: none; }
+.quiz-timer i { display: block; height: 100%; background: var(--accent); transform-origin: left; }
+.quiz-q { margin-top: 6px; margin-bottom: 0; font: 400 clamp(24px, 6vw, 34px)/1.2 var(--display); text-align: center; text-wrap: balance; }
+.quiz-body { display: grid; gap: 10px; }
+.quiz-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.quiz-choices.faces { grid-template-columns: repeat(4, 1fr); }
+.quiz-choice img { width: 100%; max-width: 72px; display: block; margin: 0 auto; }
+.quiz-choice.right, .quiz-cell.right { background: #1f9d5c; border-color: #8dff5c; }
+.quiz-choice.wrong, .quiz-cell.wrong { background: #a62a4c; border-color: #ff4d8d; }
+.quiz-lineup { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.quiz-lineup img { width: 72px; height: 72px; }
+.quiz-grid { display: grid; gap: 8px; width: min(380px, 100%, 52dvh); margin: 0 auto; }
+.quiz-cell { aspect-ratio: 1; display: grid; place-items: center; border-radius: 14px; border: 2px solid var(--line); background: var(--panel); }
+.quiz-cell i { width: 60%; height: 60%; clip-path: polygon(50% 0, 100% 55%, 68% 55%, 68% 100%, 32% 100%, 32% 55%, 0 55%); }
+.quiz-pad { min-height: 220px; border-radius: 24px; border: 0; background: #a62a4c; color: #fff; font: 400 40px var(--display); }
+.quiz-pad.go { background: #1f9d5c; }
+.quiz-pad.right { background: var(--panel-2); }
+.quiz-pad.wrong { background: #5a1c33; }
+.quiz-wait { text-align: center; font-weight: 800; color: var(--muted); margin-top: auto; margin-bottom: auto; }

@@ -1,11 +1,14 @@
 // JSON API: accounts, profile actions, friends, invites. Auth is a bearer token (no cookies, so no CSRF).
 import { createUser, loadByToken, loadByCode, loadUser, saveUser, card, ownProfile, loadByGoogle, linkGoogle, addDevice, removeDevice, savePrefs, touchSeen, deleteUser, exportUser, isFresh } from './db.js';
 import { verifyGoogleToken } from './auth.js';
-import { touchDay, giftReady, claimGift, equip, openCapsule, grantXp, dayKey } from '../shared/progress.js';
-import { GAMES, isGame, gameReward } from '../shared/games.js';
+import { touchDay, giftReady, claimGift, equip, openCapsule } from '../shared/progress.js';
+import { GAMES, isGame, isRunnable } from '../shared/games.js';
 import { randomName } from '../shared/cosmetics.js';
 import { checkName } from '../shared/names.js';
 import { allow, push, presence } from './hub.js';
+import { startRun, finishRun, RunError } from './runs.js';
+import { leaderboard, champions, trending, challengeState, claimChallenge, playerStats } from './stats.js';
+import { cleanEvent, countEvent } from './metrics.js';
 
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 const fail = (message, status = 400) => json({ error: message }, status);
@@ -24,7 +27,18 @@ async function readBody(request, max = 2048) {
 
 const clientIp = (request) => request.headers.get('CF-Connecting-IP') || 'local';
 
-export async function handleApi(request, env) {
+/** Serves a public, anonymous answer from the edge cache so popular pages do not hit the database each time. */
+async function cached(request, ctx, seconds, build) {
+  const cache = globalThis.caches?.default;
+  const key = new Request(request.url);
+  const hit = cache && (await cache.match(key));
+  if (hit) return hit;
+  const res = Response.json(await build(), { headers: { 'Cache-Control': `public, max-age=${seconds}` } });
+  if (cache) ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
+export async function handleApi(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
@@ -39,7 +53,26 @@ export async function handleApi(request, env) {
       return json({ token, profile: ownProfile(profile), giftReady: giftReady(profile) });
     }
 
+    // ---- public ------------------------------------------------------------
+    if (path === '/api/home' && method === 'GET') {
+      if (!(await allow(env, 'pub:' + clientIp(request), 240, 60))) return fail('Slow down a little!', 429);
+      return cached(new Request(url.origin + path), ctx, 60, async () => ({ trending: await trending(env), champions: await champions(env) }));
+    }
+    if (path === '/api/event' && method === 'POST') {
+      const event = cleanEvent(await readBody(request, 300));
+      if (!event) return fail('Unknown event');
+      if (!(await allow(env, 'ev:' + clientIp(request), 60, 60))) return fail('Slow down a little!', 429);
+      await countEvent(env, event);
+      return json({ ok: true });
+    }
+
     const me = await authedUser(request, env);
+    // anyone can read a leaderboard; signed-in players also get their own rank
+    if (path === '/api/leaderboard' && method === 'GET') {
+      if (!(await allow(env, 'pub:' + clientIp(request), 240, 60))) return fail('Slow down a little!', 429);
+      const board = await leaderboard(env, url.searchParams.get('game'), url.searchParams.get('period') || 'all', me?.id);
+      return board ? json(board) : fail('Unknown leaderboard');
+    }
     if (!me) return fail('Sign-in required', 401);
     if (!(await allow(env, 'u:' + me.id, 240, 60))) return fail('Slow down a little!', 429);
 
@@ -52,7 +85,7 @@ export async function handleApi(request, env) {
     }
 
     if (method !== 'POST' && method !== 'GET') return fail('Method not allowed', 405);
-    const body = method === 'POST' ? await readBody(request, path === '/api/auth/google' || path === '/api/game/save' ? 4096 : 2048) : {};
+    const body = method === 'POST' ? await readBody(request, path === '/api/run/finish' ? 64 * 1024 : path === '/api/auth/google' || path === '/api/game/save' ? 4096 : 2048) : {};
     const before = structuredClone(me);
 
     if (path === '/api/equip') {
@@ -80,7 +113,20 @@ export async function handleApi(request, env) {
       await saveUser(env, before, me);
       return json({ profile: ownProfile(me) });
     }
-    if (path.startsWith('/api/game/') || path === '/api/leaderboard' || path === '/api/quest') return gameRoutes(env, me, before, path, method, body, url);
+    if (path === '/api/run/start' && method === 'POST') {
+      if (!(await allow(env, 'gstart:' + me.id, 240, 3600))) return fail('Take a little break, then play again!', 429);
+      const run = await startRun(env, me, body);
+      ctx.waitUntil(countEvent(env, { name: 'game_start', game: body.game, device: body.device === 'mobile' ? 'mobile' : 'desktop', ms: 0 }));
+      return json(run);
+    }
+    if (path === '/api/run/finish' && method === 'POST') return json(await finishRun(env, me, before, body));
+    if (path.startsWith('/api/game/')) return gameRoutes(env, me, path, method, body, url);
+    if (path === '/api/challenges' && method === 'GET') return json(await challengeState(env, me));
+    if (path === '/api/challenges/claim' && method === 'POST') {
+      const out = await claimChallenge(env, me, before, String(body.id));
+      return out.error ? fail(out.error) : json(out);
+    }
+    if (path === '/api/stats' && method === 'GET') return json(await playerStats(env, me));
     if (path === '/api/prefs') {
       await savePrefs(env, me.id, body);
       return json({ ok: true });
@@ -176,6 +222,7 @@ export async function handleApi(request, env) {
   } catch (e) {
     if (e && e.message === 'too large') return fail('That is too much data.', 413);
     if (e instanceof SyntaxError) return fail('Bad request');
+    if (e instanceof RunError) return fail(e.message);
     console.error('api error', path, String(e));
     return fail('Something went wrong. Please try again.', 500);
   }
@@ -216,81 +263,19 @@ async function googleSignIn(request, env, me, body) {
   return json({ status: 'conflict', device: sum(me), account: sum(saved) });
 }
 
-/** Solo-game endpoints: finish a run, load/save progress, leaderboards. */
-async function gameRoutes(env, me, before, path, method, body, url) {
-  if (path === '/api/leaderboard' && method === 'GET') {
-    const game = url.searchParams.get('game');
-    if (!isGame(game)) return fail('Unknown game');
-    const today = url.searchParams.get('period') === 'today';
-    const day = dayKey();
-    const col = today ? 'day_best' : 'best';
-    const rows = await env.DB.prepare(
-      `SELECT s.user_id, s.${col} AS score FROM scores s WHERE s.game = ? AND s.${col} > 0 ${today ? 'AND s.day = ?' : ''} ORDER BY s.${col} DESC, s.updated_at ASC LIMIT 20`
-    ).bind(...(today ? [game, day] : [game])).all();
-    const top = [];
-    for (const r of rows.results) {
-      const u = await loadUser(env, r.user_id);
-      if (u) top.push({ ...card(u), id: undefined, code: undefined, score: r.score, me: u.id === me.id });
-    }
-    const mine = await env.DB.prepare('SELECT best, day, day_best FROM scores WHERE game = ? AND user_id = ?').bind(game, me.id).first();
-    const myScore = mine ? (today ? (mine.day === day ? mine.day_best : 0) : mine.best) : 0;
-    let rank = 0;
-    if (myScore > 0) {
-      const r = await env.DB.prepare(`SELECT COUNT(*) AS n FROM scores WHERE game = ? AND ${col} > ? ${today ? 'AND day = ?' : ''}`).bind(...(today ? [game, myScore, day] : [game, myScore])).first();
-      rank = r.n + 1;
-    }
-    return json({ top, mine: { score: myScore, rank } });
-  }
-  if (path === '/api/game/save' && method === 'GET') {
+/** Saved progress for solo games (for example which golf courses are unlocked). */
+async function gameRoutes(env, me, path, method, body, url) {
+  if (path !== '/api/game/save') return fail('Not found', 404);
+  if (method === 'GET') {
     const game = url.searchParams.get('game');
     if (!isGame(game)) return fail('Unknown game');
     const row = await env.DB.prepare('SELECT data FROM game_saves WHERE user_id = ? AND game = ?').bind(me.id, game).first();
     return json({ data: row ? row.data : '' });
   }
-  if (path === '/api/game/save' && method === 'POST') {
-    if (!isGame(body.game) || typeof body.data !== 'string' || body.data.length > GAMES[body.game].saveMax) return fail('Bad save');
-    if (!(await allow(env, 'gsave:' + me.id, 120, 3600))) return fail('Saving too fast', 429);
-    await env.DB.prepare('INSERT INTO game_saves (user_id, game, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, game) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').bind(me.id, body.game, body.data, Date.now()).run();
-    return json({ ok: true });
-  }
-  if (path === '/api/game/finish' && method === 'POST') {
-    const game = body.game;
-    if (!isGame(game)) return fail('Unknown game');
-    const score = Math.floor(Number(body.score));
-    const ms = Number(body.ms);
-    if (!Number.isFinite(score) || score < 0 || score > GAMES[game].maxScore) return fail('That score does not look right.');
-    if (!Number.isFinite(ms) || ms < GAMES[game].minMs) return fail('That run was too quick to count.');
-    if (!(await allow(env, 'gfin:' + me.id, 80, 3600))) return fail('Take a little break, then play again!', 429);
-    if (game === 'daily' && !(await allow(env, 'gdaily:' + me.id, 1, 86400))) return json({ reward: null, profile: ownProfile(me), already: true });
-    const day = dayKey();
-    // golf: the leaderboard score is total stars, the reward depends on the stars of this course
-    const r = gameReward(game, game === 'golf' ? Math.max(0, Math.min(3, Math.floor(Number(body.stars) || 0))) : score);
-    const out = grantXp(me, r.xp, r.coins);
-    await saveUser(env, before, me);
-    await env.DB.prepare(
-      `INSERT INTO scores (game, user_id, best, plays, day, day_best, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?)
-       ON CONFLICT(game, user_id) DO UPDATE SET best = MAX(best, excluded.best), plays = plays + 1,
-         day_best = CASE WHEN day = excluded.day THEN MAX(day_best, excluded.day_best) ELSE excluded.day_best END,
-         day = excluded.day, updated_at = excluded.updated_at`
-    ).bind(game, me.id, score, day, score, Date.now()).run();
-    const row = await env.DB.prepare('SELECT best, day_best FROM scores WHERE game = ? AND user_id = ?').bind(game, me.id).first();
-    return json({ reward: out, profile: ownProfile(me), best: row.best, todayBest: row.day_best, newBest: score >= row.best && score > 0 });
-  }
-  if (path === '/api/quest') {
-    // "Play 2 different Bonk games today": checked against today's recorded runs, claimed once a day.
-    const day = dayKey();
-    const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM scores WHERE user_id = ? AND day = ?').bind(me.id, day).first()).n;
-    const claimed = (await env.DB.prepare("SELECT data FROM game_saves WHERE user_id = ? AND game = 'quest'").bind(me.id).first())?.data === day;
-    if (method === 'GET') return json({ played: n, need: 2, claimed });
-    if (claimed) return fail('Already claimed today');
-    if (n < 2) return fail('Play 2 different games first!');
-    me.coins += 50;
-    me.capsules += 1;
-    await saveUser(env, before, me);
-    await env.DB.prepare("INSERT INTO game_saves (user_id, game, data, updated_at) VALUES (?, 'quest', ?, ?) ON CONFLICT(user_id, game) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at").bind(me.id, day, Date.now()).run();
-    return json({ coins: 50, capsule: true, profile: ownProfile(me) });
-  }
-  return fail('Not found', 404);
+  if (!isRunnable(body.game) || typeof body.data !== 'string' || body.data.length > GAMES[body.game].saveMax) return fail('Bad save');
+  if (!(await allow(env, 'gsave:' + me.id, 120, 3600))) return fail('Saving too fast', 429);
+  await env.DB.prepare('INSERT INTO game_saves (user_id, game, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, game) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').bind(me.id, body.game, body.data, Date.now()).run();
+  return json({ ok: true });
 }
 
 async function addFriend(env, me, other) {

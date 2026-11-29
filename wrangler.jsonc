@@ -9,17 +9,21 @@
   "assets": {
     "directory": "./dist",
     "run_worker_first": ["/ws/*", "/api/*"],
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "404-page"
   },
   "durable_objects": {
     "bindings": [
       { "name": "MATCH", "class_name": "MatchRoom" },
       { "name": "PARTY", "class_name": "Party" },
       { "name": "HUB", "class_name": "UserHub" },
-      { "name": "LIMITER", "class_name": "Limiter" }
+      { "name": "LIMITER", "class_name": "Limiter" },
+      { "name": "VERIFIER", "class_name": "Verifier" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchRoom", "Party", "UserHub", "Limiter"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["MatchRoom", "Party", "UserHub", "Limiter"] },
+    { "tag": "v2", "new_sqlite_classes": ["Verifier"] }
+  ],
   // The database id is an identifier, not a secret.
   "d1_databases": [{ "binding": "DB", "database_name": "bonk-db", "database_id": "789c3379-90af-427c-9db5-27ebabb8fb12", "migrations_dir": "migrations" }],
   // Custom domains: Cloudflare creates the DNS records and certificates on deploy.
@@ -31,7 +35,7 @@
     // Hostnames allowed to open game WebSockets. Not secret. Add portal/preview hosts if needed.
     // Google OAuth *web client id*: public by design (it ships in page HTML). Empty = Google sign-in hidden.
     "GOOGLE_CLIENT_ID": "867311834448-g7s8hlsivv9msg7lbiki8r2drmfpnk9q.apps.googleusercontent.com",
-    "ALLOWED_HOSTS": "playbonkroyale.com,www.playbonkroyale.com,localhost,127.0.0.1,*.workers.dev"
+    "ALLOWED_HOSTS": "playbonkroyale.com,www.playbonkroyale.com,localhost,127.0.0.1"
   },
   "observability": { "enabled": true }
 }
