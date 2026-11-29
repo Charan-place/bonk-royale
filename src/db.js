@@ -191,14 +191,30 @@ export async function deleteUser(env, id) {
     env.DB.prepare('DELETE FROM friends WHERE user_id = ? OR friend_id = ?').bind(id, id),
     env.DB.prepare('DELETE FROM met WHERE user_id = ? OR other_id = ?').bind(id, id),
     env.DB.prepare('DELETE FROM devices WHERE user_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM scores WHERE user_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM daily_scores WHERE user_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM game_saves WHERE user_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM runs WHERE user_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM claims WHERE user_id = ?').bind(id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id),
   ]);
 }
 
 /** Everything we hold about a player, for the "download my data" button. */
 export async function exportUser(env, p) {
-  const friends = await env.DB.prepare("SELECT friend_id, state, at FROM friends WHERE user_id = ?").bind(p.id).all();
-  return { profile: ownProfile(p), friends: friends.results, note: 'Google email is stored only to recognise your account.' };
+  const rows = (sql) => env.DB.prepare(sql).bind(p.id);
+  const [account, friends, met, scores, daily, saves, claims] = (
+    await env.DB.batch([
+      rows('SELECT email, linked_at, last_seen, created_at FROM users WHERE id = ?'),
+      rows('SELECT friend_id, state, at FROM friends WHERE user_id = ?'),
+      rows('SELECT other_id, at FROM met WHERE user_id = ?'),
+      rows('SELECT game, best, plays, wins, updated_at FROM scores WHERE user_id = ?'),
+      rows('SELECT day, game, best, plays, wins FROM daily_scores WHERE user_id = ?'),
+      rows('SELECT game, data, updated_at FROM game_saves WHERE user_id = ?'),
+      rows('SELECT day, challenge FROM claims WHERE user_id = ?'),
+    ])
+  ).map((r) => r.results);
+  return { profile: ownProfile(p), account: account[0] || {}, friends, playersMet: met, scores, dailyScores: daily, savedProgress: saves, challengeClaims: claims, note: 'Google email is stored only to recognise your account.' };
 }
 
 /** A device with no real play yet can be replaced by a saved account without losing anything. */

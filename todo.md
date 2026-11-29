@@ -1,5 +1,7 @@
 # Bonk Games: master plan
 
+> November 2026: the platform release (homepage, Survival, Snake Royale, Brain Battle) is tracked in [docs/AUDIT.md](docs/AUDIT.md), which now holds the roadmap.
+
 Two goals, in this order:
 1. **Google login + saved progress** on Bonk Royale (replaces the Clerk idea).
 2. **Bonk family**: one site, one account, several great games, all working on phone, tablet and desktop.

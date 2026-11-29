@@ -66,15 +66,21 @@ export class GameCanvas {
     const frame = (now) => {
       this.raf = requestAnimationFrame(frame);
       if (this.paused) return;
-      const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 0;
+      const dt = this.last && !this.frozen ? Math.min(0.05, (now - this.last) / 1000) : 0;
       this.last = now;
-      this.update(dt);
+      if (!this.frozen) this.update(dt);
       const c = this.ctx;
       c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       c.clearRect(0, 0, this.w, this.h);
       this.draw(c, this.w, this.h);
     };
     this.raf = requestAnimationFrame(frame);
+  }
+
+  /** Stops game time (the player paused) while the picture stays on screen. */
+  freeze(on) {
+    this.frozen = on;
+    this.last = 0;
   }
 
   stop() {

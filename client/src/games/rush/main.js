@@ -46,7 +46,6 @@ let clouds;
 let lastEnd;
 let lastY;
 let phase = 'play';
-let startedAt = 0;
 let shake = 0;
 
 const speedAt = (d) => 250 + Math.min(260, d / 45) + skill * 40;
@@ -62,7 +61,7 @@ function reset() {
   lastEnd = 600;
   lastY = 270;
   phase = 'play';
-  startedAt = performance.now();
+  shell.begin();
   st.y = 270 - R;
   gen(1400);
 }
@@ -156,7 +155,6 @@ async function end() {
   const score = Math.min(6000, Math.floor(st.dist / 25) + st.gems * 10);
   await shell.finish({
     score,
-    ms: performance.now() - startedAt,
     title: 'Great run!',
     lines: [`${Math.floor(st.dist / 25)} m  ·  ${st.gems} \u{1F48E}`, `${score.toLocaleString()} points`],
     againLabel: 'Run again',
@@ -316,6 +314,7 @@ gc.draw = (c) => {
   for (let i = 0; i < 3; i++) drawHeart(c, gc.w - 22 - (2 - i) * 30, 30, 11, i < st.hearts);
 };
 
+shell.pausable({ set: (on) => gc.freeze(on), active: () => phase === 'play', restart: reset });
 reset();
 gc.start();
 if (shell.needsHelp) shell.showHelp();

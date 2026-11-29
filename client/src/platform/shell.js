@@ -6,7 +6,9 @@ import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import '../ui.css';
 import './platform.css';
-import { api, store, bootAccount, finishRun } from './run.js';
+import { api, store, bootAccount, startRun, finishRun } from './run.js';
+import { track } from './metrics.js';
+import { markPlayed } from './recent.js';
 import { levelOf, displayName } from '../../../shared/cosmetics.js';
 import { creatureIcon } from './creature.js';
 import { ICON, stars as starsSvg } from './icons.js';
@@ -34,11 +36,8 @@ const button = (label, cls, fn) => {
 
 export async function createShell({ game, help }) {
   const info = byId(game);
-  try {
-    localStorage.setItem('bonk_last_game', game);
-  } catch {
-    /* ignore */
-  }
+  markPlayed(game);
+  track('page_view', game);
   const app = document.getElementById('app');
   document.body.classList.add('bp');
   document.body.dataset.game = game;
@@ -47,9 +46,10 @@ export async function createShell({ game, help }) {
       <aside class="rail" aria-label="Advertisement"><div class="ad" data-slot="rail"><span>Advertisement</span></div></aside>
       <main id="stage" class="gstage">
         <header class="gbar">
-          <a class="hud-btn" href="/games/" aria-label="All games">${ICON.home}</a>
+          <a class="hud-btn" href="/" aria-label="PlayBonkRoyale home">${ICON.home}</a>
           <b class="gtitle"></b>
           <a class="gchips" href="/profile/" aria-label="My profile" style="text-decoration:none"><span class="chip" id="gLvl"></span><span class="chip" id="gCoins"></span></a>
+          <button class="hud-btn" id="gPause" type="button" aria-label="Pause" hidden>${ICON.pause}</button>
           <button class="hud-btn" id="gBoard" type="button" aria-label="Leaderboard">${ICON.trophy}</button>
           <button class="hud-btn" id="gHelp" type="button" aria-label="How to play">${ICON.help}</button>
           <button class="hud-btn" id="gSound" type="button" aria-label="Sound"></button>
@@ -97,6 +97,61 @@ export async function createShell({ game, help }) {
   }
   const hide = () => overlay.replaceChildren();
 
+  // ---- pause: games register how to freeze; the button, P / Esc and hiding the tab all use it
+  let control = null;
+  let isPaused = false;
+  const pauseBtn = document.getElementById('gPause');
+  function setPaused(on) {
+    if (!control || on === isPaused || (on && (overlay.childElementCount || !control.active()))) return;
+    isPaused = on;
+    control.set(on);
+    if (!on) return hide();
+    const card = h('div', 'card');
+    card.append(h('h2', 'gh2', 'Paused'), button('Resume', 'play small', () => setPaused(false)));
+    if (control.restart) {
+      card.append(button('Restart', 'alt small', () => {
+        isPaused = false;
+        control.set(false);
+        hide();
+        control.restart();
+      }));
+    }
+    card.append(button('Leaderboard', 'alt small', () => showBoard('today', () => {
+      isPaused = false;
+      setPaused(true);
+    })));
+    card.append(h('a', 'savelink', 'Quit to home'));
+    card.lastChild.href = '/';
+    // the playfield is hidden, so pausing cannot be used to plan the next move
+    show(card).classList.add('veil');
+  }
+  /** `ctl`: { set(paused), active() → is a run in progress, restart() } */
+  function pausable(ctl) {
+    control = ctl;
+    pauseBtn.hidden = false;
+  }
+  pauseBtn.addEventListener('click', () => setPaused(!isPaused));
+  document.addEventListener('visibilitychange', () => document.hidden && setPaused(true));
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      const toggle = e.key === 'Escape' || e.key.toLowerCase() === 'p';
+      if (toggle && control) setPaused(!isPaused);
+      // while paused, the game underneath must not see key presses
+      if (isPaused) e.stopImmediatePropagation();
+    },
+    true
+  );
+
+  // ---- run tickets: call begin() every time a new run starts
+  let ticket = Promise.resolve(null);
+  let begunAt = performance.now();
+  function begin(options) {
+    begunAt = performance.now();
+    ticket = startRun(game, options);
+    return ticket;
+  }
+
   // ---- instructions (first visit, and the ? button)
   const seenKey = `bonk_help_${game}`;
   function showHelp() {
@@ -123,7 +178,10 @@ export async function createShell({ game, help }) {
       show(card);
     });
   }
-  document.getElementById('gHelp').addEventListener('click', () => showHelp());
+  document.getElementById('gHelp').addEventListener('click', () => {
+    if (control && control.active()) setPaused(true);
+    else if (!overlay.childElementCount) showHelp();
+  });
   let seen = false;
   try {
     seen = localStorage.getItem(seenKey) === '1';
@@ -132,19 +190,19 @@ export async function createShell({ game, help }) {
   }
 
   // ---- leaderboard
-  async function showBoard(period = 'today') {
+  async function showBoard(period = 'today', back = null) {
     const card = h('div', 'card');
     card.append(h('h2', 'gh2', 'Top players'));
     const tabs = h('div', 'modes');
-    for (const [p, label] of [['today', 'Today'], ['all', 'All time']]) {
-      const b = button(label, 'mode' + (p === period ? ' on' : ''), () => showBoard(p));
+    for (const [p, label] of [['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['all', 'All time']]) {
+      const b = button(label, 'mode' + (p === period ? ' on' : ''), () => showBoard(p, back));
       tabs.append(b);
     }
     const list = h('ol', 'board');
     card.append(tabs, list);
-    card.append(button('Close', 'alt small', hide));
+    card.append(button('Close', 'alt small', back || hide));
     show(card);
-    if (!api.remote) return list.append(h('li', 'empty', 'Leaderboards need an internet connection.'));
+
     list.append(h('li', 'empty', 'Loading…'));
     try {
       const r = await api.req(`/api/leaderboard?game=${game}&period=${period}`);
@@ -163,11 +221,21 @@ export async function createShell({ game, help }) {
       list.replaceChildren(h('li', 'empty', 'Could not load the leaderboard.'));
     }
   }
-  document.getElementById('gBoard').addEventListener('click', () => showBoard());
+  document.getElementById('gBoard').addEventListener('click', () => {
+    if (control && control.active() && !overlay.childElementCount) {
+      setPaused(true);
+      return showBoard('today', () => {
+        isPaused = false;
+        setPaused(true);
+      });
+    }
+    const current = overlay.firstChild;
+    showBoard('today', current ? () => overlay.replaceChildren(current) : null);
+  });
 
   // ---- results
   /** Shows the end-of-run card, reports the score and reveals rewards. */
-  async function finish({ score, ms, extra, title, big, starCount = null, lines = [], againLabel = 'Play again', onAgain, extraButtons = [], report = true }) {
+  async function finish({ score, proof, title, big, starCount = null, lines = [], againLabel = 'Play again', onAgain, extraButtons = [], report = true }) {
     const card = h('div', 'card result');
     card.append(h('h2', 'gh2', title));
     if (starCount != null) {
@@ -189,9 +257,12 @@ export async function createShell({ game, help }) {
       onAgain && onAgain();
     }));
     for (const [label, fn] of extraButtons) acts.append(button(label, 'alt small', fn));
+    const mine = ticket;
+    track('game_end', game, performance.now() - begunAt);
     if (againLabel !== 'Share result') {
       acts.append(
         button('Share', 'alt small', async () => {
+          track('share', game);
           const d = store.data;
           const how = await shareResult({ game, title, big, lines, starCount, look: { kind: d.kind, col: d.col, hat: d.hat } });
           if (how === 'downloaded') toast('Picture saved. Post it with the link!');
@@ -206,11 +277,12 @@ export async function createShell({ game, help }) {
     nextA.href = next.path;
     nextA.style.setProperty('--c', next.color);
     nextA.append(h('span', 'ng-t', `Next up: ${next.title}`), h('small', '', next.blurb));
-    card.append(acts, nextA, button('Leaderboard', 'alt small', () => showBoard()));
+    const result = show.bind(null, card);
+    card.append(acts, nextA, button('Leaderboard', 'alt small', () => showBoard('today', result)));
     show(card);
     sfx.win();
     if (!report) return null;
-    const r = await finishRun(game, score, ms, extra);
+    const r = await finishRun(game, await mine, score, proof);
     rewardBox.replaceChildren();
     if (!r || r.error) rewardBox.append(h('span', 'rw-note', r && r.error ? r.error : 'Score not saved.'));
     else if (r.already) rewardBox.append(h('span', 'rw-note', 'Already counted today. Come back tomorrow!'));
@@ -218,6 +290,7 @@ export async function createShell({ game, help }) {
       const rw = r.reward;
       rewardBox.append(h('span', 'rw', `+${rw.xp} XP`), h('span', 'rw', `+${rw.coins} coins`));
       if (r.newBest) rewardBox.append(h('span', 'rw best', 'New best!'));
+      if (r.ranked === false) rewardBox.append(h('span', 'rw-note', 'Practice round: not ranked.'));
       if (rw.levelAfter > rw.levelBefore) {
         rewardBox.append(h('div', 'rw lvl', `Level ${rw.levelAfter}! +${rw.levelCapsules} capsule`));
         sfx.level && sfx.level();
@@ -225,7 +298,7 @@ export async function createShell({ game, help }) {
     }
     if (api.remote && !store.data.linked) {
       const a = h('a', 'savelink', 'Save your progress →');
-      a.href = '/?save=1';
+      a.href = '/profile/';
       rewardBox.append(a);
     }
     return r;
@@ -234,7 +307,5 @@ export async function createShell({ game, help }) {
   initAds();
   await bootAccount();
   refreshChips();
-  const api2 = { play, toast, show, hide, finish, showHelp, showBoard, needsHelp: !seen, info };
-  window.__bonkShell = api2; // handy for debugging in the console
-  return api2;
+  return { play, toast, show, hide, finish, begin, pausable, showHelp, showBoard, needsHelp: !seen, info };
 }
